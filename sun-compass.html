@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Стрелка на Солнце</title>
+<style>
+  :root {
+    --bg1: #0b1224;
+    --bg2: #1b2a4a;
+    --accent: #ffb703;
+    --accent2: #fb8500;
+    --text: #eef2ff;
+    --muted: #9aa5c9;
+    --ok: #4ade80;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: radial-gradient(ellipse at top, var(--bg2), var(--bg1) 70%);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+  .wrap {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+    text-align: center;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 4px 0 2px;
+    letter-spacing: 0.3px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 18px;
+  }
+
+  .stage {
+    position: relative;
+    width: min(80vw, 320px);
+    height: min(80vw, 320px);
+    margin: 8px auto 18px;
+  }
+
+  .compass-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.12);
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,0.03), transparent 70%);
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.4), 0 0 40px rgba(251,133,0,0.05);
+  }
+
+  .tick {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 2px; height: 10px;
+    background: rgba(255,255,255,0.25);
+    transform-origin: 50% 0;
+  }
+  .tick.major {
+    height: 16px;
+    width: 3px;
+    background: rgba(255,255,255,0.5);
+  }
+  .dir-label {
+    position: absolute;
+    left: 50%; top: 50%;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    transform-origin: 0 0;
+  }
+
+  .arrow-rotor {
+    position: absolute;
+    inset: 0;
+    transition: transform 0.25s cubic-bezier(.2,.6,.2,1);
+    will-change: transform;
+  }
+
+  .arrow-svg {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 100%; height: 100%;
+    transform: translate(-50%, -50%);
+  }
+
+  .center-dot {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 10px; height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 10px rgba(255,255,255,0.6);
+  }
+
+  .status-card {
+    width: 100%;
+    max-width: 380px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    text-align: left;
+  }
+  .status-card .row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+  }
+  .status-card .row span:first-child { color: var(--muted); }
+  .status-card .row span:last-child { font-weight: 600; }
+
+  .dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+  }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 6px var(--ok);}
+  .dot.err { background: var(--err); box-shadow: 0 0 6px var(--err);}
+  .dot.pending { background: #fbbf24; box-shadow: 0 0 6px #fbbf24;}
+
+  .msg {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 6px 0 16px;
+    max-width: 380px;
+    line-height: 1.5;
+  }
+  .msg.err { color: var(--err); }
+  .msg.ok { color: var(--ok); }
+
+  button {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #16130a;
+    border: none;
+    padding: 14px 28px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(251,133,0,0.3);
+    transition: transform 0.15s ease;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .footer-note {
+    margin-top: 18px;
+    font-size: 11.5px;
+    color: var(--muted);
+    max-width: 380px;
+    line-height: 1.5;
+    opacity: 0.8;
+  }
+
+  .sun-icon-below {
+    display: inline-block;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>☀️ Стрелка на Солнце</h1>
+  <div class="subtitle">Реальное направление на Солнце по вашим координатам и компасу</div>
+
+  <div class="stage" id="stage">
+    <div class="compass-ring" id="ring"></div>
+    <div class="arrow-rotor" id="arrowRotor">
+      <svg class="arrow-svg" viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="arrowGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffd166"/>
+            <stop offset="100%" stop-color="#fb8500"/>
+          </linearGradient>
+        </defs>
+        <!-- points up (toward top of stage = arrow direction 0) -->
+        <g>
+          <line x1="100" y1="100" x2="100" y2="26" stroke="url(#arrowGrad)" stroke-width="6" stroke-linecap="round"/>
+          <polygon points="100,10 82,44 118,44" fill="url(#arrowGrad)"/>
+          <circle cx="100" cy="150" r="14" fill="none" stroke="#ffd166" stroke-width="2" opacity="0.5"/>
+        </g>
+      </svg>
+    </div>
+    <div class="center-dot"></div>
+  </div>
+
+  <div class="status-card">
+    <div class="row"><span><span class="dot pending" id="dotGeo"></span>Геолокация</span><span id="geoStatus">ожидание</span></div>
+    <div class="row"><span><span class="dot pending" id="dotOri"></span>Компас</span><span id="oriStatus">ожидание</span></div>
+    <div class="row"><span>Азимут Солнца</span><span id="sunAz">—</span></div>
+    <div class="row"><span>Высота Солнца</span><span id="sunAlt">—</span></div>
+    <div class="row"><span>Курс устройства</span><span id="heading">—</span></div>
+  </div>
+
+  <div class="msg" id="msg">Нажмите кнопку, чтобы разрешить доступ к геолокации и датчикам ориентации.</div>
+
+  <button id="startBtn">Начать</button>
+
+  <div class="footer-note">
+    Держите телефон горизонтально экраном вверх, как обычный компас. Стрелка показывает направление на Солнце прямо сейчас — с учётом вашей широты, долготы и точного времени. Если Солнце ниже горизонта, стрелка всё равно покажет его азимут (направление), но подскажет, что сейчас ночь.
+  </div>
+</div>
+
+<script>
+(function () {
+  const startBtn = document.getElementById('startBtn');
+  const msg = document.getElementById('msg');
+  const geoStatus = document.getElementById('geoStatus');
+  const oriStatus = document.getElementById('oriStatus');
+  const dotGeo = document.getElementById('dotGeo');
+  const dotOri = document.getElementById('dotOri');
+  const sunAzEl = document.getElementById('sunAz');
+  const sunAltEl = document.getElementById('sunAlt');
+  const headingEl = document.getElementById('heading');
+  const arrowRotor = document.getElementById('arrowRotor');
+  const ring = document.getElementById('ring');
+
+  // Draw ring ticks (every 30deg, major every 90)
+  const dirs = [
+    {a:0, l:'С'}, {a:90, l:'В'}, {a:180, l:'Ю'}, {a:270, l:'З'}
+  ];
+  for (let a = 0; a < 360; a += 30) {
+    const tick = document.createElement('div');
+    tick.className = 'tick' + (a % 90 === 0 ? ' major' : '');
+    tick.style.transform = `rotate(${a}deg)`;
+    ring.appendChild(tick);
+  }
+  dirs.forEach(d => {
+    const label = document.createElement('div');
+    label.className = 'dir-label';
+    label.textContent = d.l;
+    // place label near edge, upright
+    const rad = (d.a - 90) * Math.PI / 180;
+    const R = 46; // percent-ish via transform below, use px through JS after layout
+    label.style.transform = `rotate(${d.a}deg) translate(0, -128px) rotate(${-d.a}deg)`;
+    ring.appendChild(label);
+  });
+
+  let lat = null, lon = null;
+  let deviceHeading = null; // 0 = North, clockwise, in degrees
+  let sunAzimuth = null;    // 0 = North, clockwise, in degrees (compass bearing)
+  let sunAltitude = null;
+
+  let geoOk = false, oriOk = false;
+  let watchId = null;
+
+  function setDot(el, state) {
+    el.className = 'dot ' + state;
+  }
+
+  // ---------- Sun position calculation (based on well-known NOAA/SunCalc algorithm) ----------
+  const RAD = Math.PI / 180;
+  const dayMs = 1000 * 60 * 60 * 24;
+  const J1970 = 2440588;
+  const J2000 = 2451545;
+  const e = RAD * 23.4397; // obliquity of the earth
+
+  function toJulian(date) { return date.valueOf() / dayMs - 0.5 + J1970; }
+  function toDays(date) { return toJulian(date) - J2000; }
+
+  function solarMeanAnomaly(d) { return RAD * (357.5291 + 0.98560028 * d); }
+  function eclipticLongitude(M) {
+    const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    const P = RAD * 102.9372;
+    return M + C + P + Math.PI;
+  }
+  function declination(l, b) {
+    return Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+  }
+  function rightAscension(l, b) {
+    return Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+  }
+  function sunCoords(d) {
+    const M = solarMeanAnomaly(d);
+    const L = eclipticLongitude(M);
+    return { dec: declination(L, 0), ra: rightAscension(L, 0) };
+  }
+  function siderealTime(d, lw) {
+    return RAD * (280.16 + 360.9856235 * d) - lw;
+  }
+  function azimuthCalc(H, phi, dec) {
+    return Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
+  }
+  function altitudeCalc(H, phi, dec) {
+    return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+  }
+
+  // returns {azimuth (compass bearing, 0=N, clockwise), altitude (deg above horizon)}
+  function getSunPosition(date, latitude, longitude) {
+    const lw = RAD * -longitude;
+    const phi = RAD * latitude;
+    const d = toDays(date);
+    const c = sunCoords(d);
+    const H = siderealTime(d, lw) - c.ra;
+
+    const azRad = azimuthCalc(H, phi, c.dec); // measured from south, clockwise (SunCalc convention)
+    const altRad = altitudeCalc(H, phi, c.dec);
+
+    let azDeg = azRad * 180 / Math.PI + 180; // convert to compass bearing from North
+    azDeg = ((azDeg % 360) + 360) % 360;
+
+    return { azimuth: azDeg, altitude: altRad * 180 / Math.PI };
+  }
+
+  function updateSunPosition() {
+    if (lat === null || lon === null) return;
+    const pos = getSunPosition(new Date(), lat, lon);
+    sunAzimuth = pos.azimuth;
+    sunAltitude = pos.altitude;
+    sunAzEl.textContent = sunAzimuth.toFixed(1) + '°';
+    sunAltEl.textContent = sunAltitude.toFixed(1) + '°' + (sunAltitude < 0 ? ' (ниже горизонта)' : '');
+    renderArrow();
+  }
+
+  function renderArrow() {
+    if (sunAzimuth === null) return;
+    // If we have device heading, rotate arrow to (sunAzimuth - deviceHeading)
+    // If no heading available (desktop fallback), just show absolute azimuth from North-up.
+    let relative;
+    if (deviceHeading !== null) {
+      relative = sunAzimuth - deviceHeading;
+    } else {
+      relative = sunAzimuth;
+    }
+    relative = ((relative % 360) + 360) % 360;
+    arrowRotor.style.transform = `rotate(${relative}deg)`;
+
+    if (sunAltitude !== null && sunAltitude < -0.3) {
+      arrowRotor.style.opacity = '0.45';
+    } else {
+      arrowRotor.style.opacity = '1';
+    }
+  }
+
+  // ---------- Geolocation ----------
+  function startGeolocation() {
+    if (!('geolocation' in navigator)) {
+      geoStatus.textContent = 'не поддерживается';
+      setDot(dotGeo, 'err');
+      msg.textContent = 'Ваш браузер не поддерживает геолокацию. Стрелка не сможет рассчитать положение Солнца.';
+      msg.className = 'msg err';
+      return;
+    }
+    geoStatus.textContent = 'запрос...';
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        lat = pos.coords.latitude;
+        lon = pos.coords.longitude;
+        geoOk = true;
+        setDot(dotGeo, 'ok');
+        geoStatus.textContent = lat.toFixed(3) + ', ' + lon.toFixed(3);
+        updateSunPosition();
+        checkReady();
+      },
+      (err) => {
+        setDot(dotGeo, 'err');
+        let text = 'ошибка';
+        if (err.code === err.PERMISSION_DENIED) text = 'доступ запрещён';
+        else if (err.code === err.POSITION_UNAVAILABLE) text = 'недоступно';
+        else if (err.code === err.TIMEOUT) text = 'тайм-аут';
+        geoStatus.textContent = text;
+        msg.textContent = 'Не удалось получить координаты. Разрешите доступ к геолокации в настройках браузера и обновите страницу.';
+        msg.className = 'msg err';
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    );
+  }
+
+  // ---------- Device orientation / compass ----------
+  function handleOrientation(event) {
+    let heading = null;
+
+    // iOS Safari gives a direct compass heading (0 = North, no need to correct)
+    if (typeof event.webkitCompassHeading === 'number' && !isNaN(event.webkitCompassHeading)) {
+      heading = event.webkitCompassHeading;
+    } else if (event.absolute && typeof event.alpha === 'number') {
+      // Android absolute orientation: alpha is 0 at North increasing counter-clockwise typically,
+      // heading = 360 - alpha gives compass bearing clockwise from North
+      heading = 360 - event.alpha;
+    } else if (typeof event.alpha === 'number') {
+      // Non-absolute fallback (may drift, but better than nothing)
+      heading = 360 - event.alpha;
+    }
+
+    if (heading !== null && !isNaN(heading)) {
+      heading = ((heading % 360) + 360) % 360;
+      deviceHeading = heading;
+      if (!oriOk) {
+        oriOk = true;
+        setDot(dotOri, 'ok');
+        oriStatus.textContent = 'активен';
+        checkReady();
+      }
+      headingEl.textContent = heading.toFixed(1) + '°';
+      renderArrow();
+    }
+  }
+
+  function startOrientation() {
+    oriStatus.textContent = 'запрос...';
+
+    function attach() {
+      // Prefer absolute orientation event where available
+      if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+      }
+      window.addEventListener('deviceorientation', handleOrientation, true);
+
+      // Timeout check: if nothing arrives, tell the user
+      setTimeout(() => {
+        if (!oriOk) {
+          oriStatus.textContent = 'нет данных';
+          setDot(dotOri, 'err');
+          msg.textContent = 'Датчики ориентации не отвечают. На компьютере это ожидаемо — стрелка покажет азимут Солнца относительно направления на север (вверх экрана). На телефоне попробуйте открыть страницу через Safari/Chrome по HTTPS и разрешить доступ к датчикам движения.';
+          msg.className = 'msg err';
+        }
+      }, 4000);
+    }
+
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+      // iOS 13+ requires explicit permission triggered by user gesture
+      DeviceOrientationEvent.requestPermission()
+        .then((state) => {
+          if (state === 'granted') {
+            attach();
+          } else {
+            oriStatus.textContent = 'доступ запрещён';
+            setDot(dotOri, 'err');
+            msg.textContent = 'Доступ к компасу запрещён. Разрешите доступ к датчикам движения в настройках Safari (Настройки → Safari → Датчики движения и ориентации) и обновите страницу.';
+            msg.className = 'msg err';
+          }
+        })
+        .catch(() => {
+          oriStatus.textContent = 'ошибка доступа';
+          setDot(dotOri, 'err');
+          msg.textContent = 'Не удалось запросить доступ к датчикам ориентации.';
+          msg.className = 'msg err';
+        });
+    } else if (typeof DeviceOrientationEvent !== 'undefined') {
+      attach();
+    } else {
+      oriStatus.textContent = 'не поддерживается';
+      setDot(dotOri, 'err');
+      msg.textContent = 'Ваше устройство/браузер не поддерживает датчики ориентации. Стрелка будет показывать азимут Солнца относительно направления "вверх экрана = север".';
+      msg.className = 'msg err';
+    }
+  }
+
+  function checkReady() {
+    if (geoOk && oriOk) {
+      msg.textContent = 'Готово! Поворачивайте телефон — стрелка держит направление на Солнце.';
+      msg.className = 'msg ok';
+    } else if (geoOk && !oriOk) {
+      msg.textContent = 'Координаты получены. Ожидание данных компаса...';
+      msg.className = 'msg';
+    }
+  }
+
+  startBtn.addEventListener('click', () => {
+    startBtn.disabled = true;
+    startBtn.textContent = 'Запуск...';
+    startGeolocation();
+    startOrientation();
+    setTimeout(() => {
+      startBtn.textContent = 'Перезапустить';
+      startBtn.disabled = false;
+    }, 1500);
+  });
+
+  // Recompute sun position periodically (it moves slowly, but keep it live)
+  setInterval(updateSunPosition, 15000);
+
+})();
+</script>
+</body>
+</html>
